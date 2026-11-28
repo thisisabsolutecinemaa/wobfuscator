@@ -1,0 +1,57 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>W Obfuscator</title><style>
+:root{--bg:#121014;--fg:#ece7e9;--panel:#1d1a1f;--line:#3a333c;--acc:#c792ff;--err:#ff8a8a}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:800px;margin:auto;padding:32px 16px;display:grid;gap:16px}
+h1{margin:0;color:var(--acc);letter-spacing:.02em}
+.sub{opacity:.75;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:13px}
+select,textarea,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:4px}
+textarea{width:100%;box-sizing:border-box;height:220px;resize:vertical;word-break:break-all}
+button{cursor:pointer;background:var(--acc);color:#1a1020;border:none;font-weight:600}
+button.secondary{background:var(--panel);color:var(--fg);border:1px solid var(--line);font-weight:400}
+button:disabled{opacity:.4;cursor:default}
+#status{min-height:1.4em}
+#status.err{color:var(--err)}
+.field{display:grid;gap:4px}
+footer{opacity:.6;font-size:12px}
+</style></head><body><main>
+<h1>W Obfuscator</h1>
+<div class="sub">Упаковывает Python, JavaScript или HTML так, что исходный код скрыт, но полностью восстанавливается обратно — только этим же инструментом. Это не защита от профессионального анализа, а скрытие кода от беглого просмотра. В начало результата всегда добавляется плашка об авторстве — её нельзя отключить, а обфускатор не трогает код без неё.</div>
+<div class="row">
+<label>Язык<select id="lang"><option value="python">Python</option><option value="javascript">JavaScript</option><option value="html">HTML</option></select></label>
+<label>Режим<select id="mode"><option value="obf">Обфусцировать</option><option value="deobf">Деобфусцировать (только код этого сайта)</option></select></label>
+</div>
+<div class="field"><label for="in">Исходный код</label><textarea id="in" spellcheck="false" placeholder="Вставьте код сюда"></textarea></div>
+<div class="row"><button id="go">Выполнить</button><button class="secondary" id="copy" disabled>Копировать результат</button><button class="secondary" id="save" disabled>Скачать файл</button></div>
+<div id="status" role="status"></div>
+<div class="field"><label for="out">Результат</label><textarea id="out" readonly spellcheck="false"></textarea></div>
+<footer>wobfuscator.onrender.com — обработка идёт в браузере, код никуда не отправляется.</footer>
+</main><script src="obfuscator.js"></script><script>
+const $ = id => document.getElementById(id);
+const ext = { python: '.py', javascript: '.js', html: '.html' };
+const say = (s, isErr) => { $('status').textContent = s; $('status').className = isErr ? 'err' : ''; };
+
+$('go').onclick = async () => {
+  const lang = $('lang').value, mode = $('mode').value, src = $('in').value;
+  if (!src.trim()) return say('Вставьте код.', true);
+  $('go').disabled = true; $('copy').disabled = $('save').disabled = true; say('Обрабатываю…');
+  try {
+    const fn = { python: ['obfuscatePython', 'deobfuscatePython'], javascript: ['obfuscateJS', 'deobfuscateJS'], html: ['obfuscateHTML', 'deobfuscateHTML'] }[lang][mode === 'obf' ? 0 : 1];
+    const out = await WObf[fn](src);
+    $('out').value = out;
+    $('copy').disabled = $('save').disabled = false;
+    say(mode === 'obf' ? 'Готово. Плашка в начале — не удаляйте, без неё деобфускатор не распознает код.' : 'Готово. Исходный код восстановлен.');
+  } catch (e) { say(e.message, true); }
+  $('go').disabled = false;
+};
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => say('Скопировано.'), () => { $('out').select(); say('Выделено, скопируйте вручную.'); });
+$('save').onclick = () => {
+  const lang = $('lang').value, mode = $('mode').value;
+  const name = (mode === 'obf' ? 'obfuscated' : 'deobfuscated') + (mode === 'obf' ? ext[lang] : (lang === 'python' ? '.py' : lang === 'javascript' ? '.js' : '.html'));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('out').value], { type: 'text/plain' }));
+  a.download = name; a.click();
+};
+</script></body></html>
